@@ -1,0 +1,1768 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>¡EL NUESTRO! L - 102| ISRAEL OBREGÓN</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@200;400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root { 
+            --red-pure: #E30613; 
+            --deep-space: #020617;
+            --glass: rgba(255, 255, 255, 0.03);
+            --glass-border: rgba(255, 255, 255, 0.08);
+        }
+
+        * { 
+            box-sizing: border-box; 
+            margin: 0;
+            padding: 0;
+        }
+
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            background-color: var(--deep-space); 
+            color: white; 
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .stars-overlay {
+            position: fixed; 
+            inset: 0;
+            background: radial-gradient(circle at 20% 30%, #1e1b4b 0%, transparent 40%),
+                        radial-gradient(circle at 80% 70%, #450a0a 0%, transparent 40%);
+            filter: blur(80px); 
+            z-index: -2;
+        }
+
+        @keyframes slideUp { 
+            from { opacity: 0; transform: translateY(30px); } 
+            to { opacity: 1; transform: translateY(0); } 
+        }
+        
+        @keyframes fadeIn { 
+            from { opacity: 0; } 
+            to { opacity: 1; } 
+        }
+        
+        @keyframes scaleIn { 
+            from { opacity: 0; transform: scale(0.9); } 
+            to { opacity: 1; transform: scale(1); } 
+        }
+        
+        @keyframes fadeOut { 
+            to { opacity: 0; transform: translateY(-20px); } 
+        }
+        
+        .reveal { 
+            animation: slideUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards; 
+        }
+        
+        .fade-in { 
+            animation: fadeIn 0.5s ease-out forwards; 
+        }
+        
+        .scale-in { 
+            animation: scaleIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; 
+        }
+
+        .glass {
+            background: var(--glass);
+            backdrop-filter: blur(25px);
+            -webkit-backdrop-filter: blur(25px);
+            border: 1px solid var(--glass-border);
+            border-radius: 2.5rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        .node circle { 
+            transition: all 0.5s ease; 
+            cursor: pointer; 
+        }
+        
+        .node:hover circle { 
+            filter: drop-shadow(0 0 20px var(--red-pure)); 
+            transform: scale(1.1);
+        }
+        
+        .link { 
+            fill: none; 
+            stroke: var(--red-pure); 
+            stroke-opacity: 0.8; 
+            stroke-width: 2px; 
+            transition: stroke-opacity 0.3s ease;
+        }
+
+        #side-panel {
+            position: fixed; 
+            top: 0; 
+            right: -100%; 
+            width: 100%; 
+            height: 100vh;
+            background: rgba(2, 6, 23, 0.98); 
+            backdrop-filter: blur(40px);
+            -webkit-backdrop-filter: blur(40px);
+            border-left: 1px solid var(--glass-border); 
+            z-index: 10000;
+            transition: all 0.7s cubic-bezier(0.19, 1, 0.22, 1);
+            overflow-y: auto;
+        }
+
+        @media (min-width: 1024px) {
+            #side-panel { 
+                width: 450px; 
+                right: -500px; 
+            }
+        }
+
+        #side-panel.active { 
+            right: 0; 
+            box-shadow: -50px 0 100px rgba(0,0,0,0.8); 
+        }
+
+        input { 
+            background: rgba(255,255,255,0.05) !important; 
+            border: 1px solid rgba(255,255,255,0.1) !important; 
+            color: white !important; 
+            transition: all 0.3s !important; 
+            font-family: inherit;
+        }
+        
+        input:focus { 
+            border-color: var(--red-pure) !important; 
+            box-shadow: 0 0 15px rgba(227, 6, 19, 0.2) !important; 
+            outline: none !important; 
+        }
+
+        #network-canvas { 
+            width: 100%;
+            height: 100%;
+            min-height: 600px;
+            touch-action: none;
+        }
+
+        @media (max-width: 640px) {
+            #network-canvas {
+                min-height: calc(100vh - 180px);
+            }
+        }
+
+        @media (min-width: 641px) and (max-width: 1023px) {
+            #network-canvas {
+                min-height: calc(100vh - 200px);
+            }
+        }
+
+        #visualizer {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+        }
+
+        @media (max-width: 1023px) {
+            #visualizer {
+                height: calc(100vh - 150px);
+            }
+        }
+
+        .screen { 
+            display: none; 
+            opacity: 0; 
+        }
+        
+        .screen.active { 
+            display: block !important; 
+            opacity: 1 !important;
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+
+        .access-mode-badge {
+            position: fixed; 
+            top: 6px; 
+            left: 50%; 
+            transform: translateX(-50%);
+            z-index: 100; 
+            font-size: 8px; 
+            padding: 4px 12px;
+            border-radius: 999px; 
+            font-weight: 800;
+            text-transform: uppercase; 
+            letter-spacing: 0.15em;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+
+        .mode-public { 
+            background: rgba(59, 130, 246, 0.2); 
+            color: #60a5fa; 
+            border: 1px solid rgba(59, 130, 246, 0.3); 
+        }
+        
+        .mode-registered { 
+            background: rgba(34, 197, 94, 0.2); 
+            color: #4ade80; 
+            border: 1px solid rgba(34, 197, 94, 0.3); 
+        }
+        
+        .mode-admin { 
+            background: rgba(227, 6, 19, 0.2); 
+            color: #E30613; 
+            border: 1px solid rgba(227, 6, 19, 0.3); 
+        }
+
+        .admin-trigger {
+            position: fixed; 
+            bottom: 20px; 
+            right: 20px;
+            width: 40px; 
+            height: 40px; 
+            border-radius: 50%;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.05);
+            display: flex; 
+            align-items: center; 
+            justify-content: center;
+            cursor: pointer; 
+            transition: all 0.3s;
+            z-index: 99;
+            opacity: 0.4;
+        }
+        
+        .admin-trigger:hover { 
+            opacity: 1; 
+            background: rgba(227, 6, 19, 0.1); 
+            border-color: var(--red-pure); 
+            transform: scale(1.1);
+        }
+        
+        .admin-trigger i { 
+            font-size: 14px; 
+            color: var(--red-pure); 
+        }
+
+        .zoom-controls {
+            position: absolute; 
+            bottom: 80px; 
+            right: 20px;
+            display: flex; 
+            flex-direction: column; 
+            gap: 8px;
+            z-index: 10;
+        }
+
+        .zoom-btn {
+            width: 44px; 
+            height: 44px; 
+            border-radius: 12px;
+            background: var(--glass); 
+            backdrop-filter: blur(25px);
+            -webkit-backdrop-filter: blur(25px);
+            border: 1px solid var(--glass-border);
+            color: white; 
+            font-size: 18px;
+            cursor: pointer; 
+            transition: all 0.3s;
+            display: flex; 
+            align-items: center; 
+            justify-content: center;
+        }
+
+        .zoom-btn:hover { 
+            background: rgba(227, 6, 19, 0.2); 
+            border-color: var(--red-pure); 
+            transform: translateY(-2px);
+        }
+        
+        .zoom-btn:active { 
+            transform: scale(0.95); 
+        }
+
+        .back-btn {
+            position: fixed; 
+            top: 24px; 
+            left: 24px; 
+            z-index: 90;
+            background: var(--glass); 
+            backdrop-filter: blur(25px);
+            -webkit-backdrop-filter: blur(25px);
+            border: 1px solid var(--glass-border);
+            padding: 12px 20px; 
+            border-radius: 999px;
+            font-size: 10px; 
+            font-weight: 800;
+            text-transform: uppercase; 
+            letter-spacing: 0.2em;
+            cursor: pointer; 
+            transition: all 0.3s;
+            display: flex; 
+            align-items: center; 
+            gap: 8px;
+        }
+
+        .back-btn:hover { 
+            background: rgba(255,255,255,0.1); 
+            transform: translateX(-5px);
+        }
+        
+        .back-btn i { 
+            font-size: 12px; 
+        }
+
+        /* Toast notifications */
+        .toast-container {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            z-index: 99999;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-width: 350px;
+        }
+
+        .toast {
+            padding: 15px 20px;
+            border-radius: 1rem;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.1);
+            font-size: 12px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transform: translateX(120%);
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .toast.show {
+            transform: translateX(0);
+        }
+
+        .toast.success {
+            background: rgba(34, 197, 94, 0.15);
+            border-color: rgba(34, 197, 94, 0.3);
+            color: #4ade80;
+        }
+
+        .toast.error {
+            background: rgba(239, 68, 68, 0.15);
+            border-color: rgba(239, 68, 68, 0.3);
+            color: #f87171;
+        }
+
+        .toast.warning {
+            background: rgba(245, 158, 11, 0.15);
+            border-color: rgba(245, 158, 11, 0.3);
+            color: #fbbf24;
+        }
+
+        .toast.info {
+            background: rgba(59, 130, 246, 0.15);
+            border-color: rgba(59, 130, 246, 0.3);
+            color: #60a5fa;
+        }
+
+        /* Responsive adjustments for vertical tree */
+        .tree-container {
+            width: 100%;
+            height: 100%;
+            overflow: visible !important;
+        }
+
+        svg#tree-svg {
+            width: 100%;
+            height: 100%;
+            min-height: 500px;
+        }
+
+        @media (max-width: 640px) {
+            .back-btn { 
+                padding: 8px 14px; 
+                font-size: 8px; 
+                top: 16px; 
+                left: 16px; 
+            }
+            
+            .zoom-controls { 
+                bottom: 60px; 
+                right: 12px; 
+            }
+            
+            .zoom-btn { 
+                width: 38px; 
+                height: 38px; 
+                font-size: 16px; 
+            }
+            
+            .admin-trigger { 
+                width: 36px; 
+                height: 36px; 
+                bottom: 16px; 
+                right: 16px; 
+            }
+            
+            .node text {
+                font-size: 8px !important;
+            }
+            
+            .node circle {
+                r: 15px !important;
+            }
+            
+            #ROOT_ISRAEL circle {
+                r: 35px !important;
+            }
+        }
+        
+        @media (min-width: 641px) and (max-width: 1023px) {
+            .node text {
+                font-size: 9px !important;
+            }
+            
+            .node circle {
+                r: 18px !important;
+            }
+            
+            #ROOT_ISRAEL circle {
+                r: 40px !important;
+            }
+        }
+        
+        @media (min-width: 1024px) {
+            .node text {
+                font-size: 10px !important;
+            }
+            
+            .node circle {
+                r: 22px !important;
+            }
+            
+            #ROOT_ISRAEL circle {
+                r: 55px !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="stars-overlay"></div>
+
+<!-- Toast container -->
+<div class="toast-container"></div>
+
+<div id="mode-badge" class="access-mode-badge" style="display: none;"></div>
+
+<button id="back-to-landing" class="back-btn" style="display: none;">
+    <i class="fas fa-arrow-left"></i> Volver
+</button>
+
+<div class="admin-trigger" title="Admin Access" aria-label="Acceso administrador">
+    <i class="fas fa-fingerprint"></i>
+</div>
+
+<header id="main-header" class="fixed top-4 lg:top-8 left-1/2 -translate-x-1/2 z-50 w-[95%] max-w-7xl" style="opacity: 0;"></header>
+
+<!-- PANTALLA 1: LANDING / REGISTRO -->
+<div id="screen-landing" class="screen active">
+<main class="flex items-center justify-center min-h-screen p-4 lg:p-8 relative z-10">
+    <section class="w-full max-w-md reveal">
+        <div id="reg-card" class="glass p-8 lg:p-10 relative overflow-hidden group">
+            <div class="absolute top-0 right-0 w-32 h-32 bg-red-600/5 blur-3xl rounded-full"></div>
+            <div class="flex items-center gap-4 mb-8">
+                <img src="https://scontent.fbga1-4.fna.fbcdn.net/v/t39.30808-6/626155265_122113263963172131_9111027200999900597_n.jpg?_nc_cat=105&ccb=1-7&_nc_sid=127cfc&_nc_eui2=AeFyiLTCZ_esZ9fSN88eEqUi4olaozJfXp_iiVqjMl9en0agAJX94HDEJkdIj80b9nKnFq-m6A9trV3T3-HiyS-F&_nc_ohc=JVEFAxREHpAQ7kNvwGGmrU5&_nc_oc=AdnbwhqF6qacY0bcbkM24VocdbukgetFsaa1wRbPfB45r_KujWnoLqYEE5Kks0n0iiE&_nc_zt=23&_nc_ht=scontent.fbga1-4.fna&_nc_gid=cwM07h24uTuJWm5aRqQQrQ&oh=00_AfslezCCiughSrY5j3dWUmm-LRbs6cYh7g6kGwsYfCaF-Q&oe=69880C09" 
+                     class="w-16 h-16 rounded-2xl border-2 border-red-600 p-1 object-cover shadow-2xl shadow-red-600/20"
+                     alt="Logo L-102">
+                <div>
+                    <h3 class="text-lg font-black uppercase tracking-tighter">CAMARA.   L 102</h3>
+                    <p class="text-[9px] font-bold text-red-500 uppercase tracking-widest italic">ISRAEL OBREGON</p>
+                </div>
+            </div>
+
+            <form id="main-form" class="space-y-4">
+                <div class="space-y-1">
+                    <label for="f-nombre" class="text-[8px] font-black text-slate-500 uppercase ml-2 tracking-widest">NOMBRE Y APELLIDO</label>
+                    <input type="text" id="f-nombre" placeholder="NOMBRE COMPLETO" required 
+                           class="w-full p-4 rounded-2xl text-xs font-bold uppercase"
+                           aria-required="true">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="space-y-1">
+                        <label for="f-cedula" class="text-[8px] font-black text-slate-500 uppercase ml-2 tracking-widest">Documento</label>
+                        <input type="number" id="f-cedula" placeholder="CÉDULA" required 
+                               class="w-full p-4 rounded-2xl text-xs font-bold"
+                               aria-required="true">
+                    </div>
+                    <div class="space-y-1">
+                        <label for="f-whatsapp" class="text-[8px] font-black text-slate-500 uppercase ml-2 tracking-widest">TELÉFONO</label>
+                        <input type="tel" id="f-whatsapp" placeholder="WHATSAPP" required 
+                               class="w-full p-4 rounded-2xl text-xs font-bold"
+                               aria-required="true">
+                    </div>
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[8px] font-black text-slate-500 uppercase ml-2 tracking-widest">UBICACION</label>
+                    <div class="grid grid-cols-2 gap-4">
+                        <input type="text" id="f-municipio" placeholder="MUNICIPIO" required 
+                               class="p-4 rounded-2xl text-xs font-bold uppercase"
+                               aria-required="true">
+                        <input type="text" id="f-barrio" placeholder="BARRIO Y DIRECCION" required 
+                               class="p-4 rounded-2xl text-xs font-bold uppercase"
+                               aria-required="true">
+                    </div>
+                </div>
+                <button type="submit" id="f-submit" 
+                        class="w-full bg-red-600 hover:bg-red-700 py-5 rounded-2xl font-black text-[10px] uppercase tracking-[0.3em] transition-all hover:scale-[1.02] active:scale-95 shadow-2xl shadow-red-600/30">
+                    REGISTRARME Y OBTENER MI LINK
+                </button>
+            </form>
+
+            <div class="mt-8 pt-6 border-t border-white/5">
+                <p class="text-[8px] font-black text-slate-500 uppercase tracking-widest text-center mb-4">¿Ya estás registrado?</p>
+                <button id="open-public-btn" 
+                        class="w-full bg-white/5 hover:bg-white/10 py-4 rounded-2xl font-black text-[9px] uppercase tracking-widest transition-all border border-white/10">
+                    <i class="fas fa-network-wired mr-2"></i> Acceder al Árbol
+                </button>
+            </div>
+        </div>
+
+        <div id="success-card" class="hidden glass p-10 text-center border-green-500/20 mt-6">
+            <div class="w-20 h-20 bg-green-500/10 text-green-500 rounded-3xl flex items-center justify-center mx-auto mb-6 text-3xl shadow-inner">
+                <i class="fas fa-shield-check"></i>
+            </div>
+            <h3 class="text-2xl font-black mb-2 uppercase tracking-tighter">Enlace Exitoso</h3>
+            <p class="text-slate-400 text-[10px] font-bold uppercase tracking-widest mb-8 leading-relaxed">Tu red de influencia ha sido vinculada al sistema central L-102.</p>
+            <div class="bg-white/5 border border-white/10 p-5 rounded-3xl mb-8 group">
+                <p class="text-[8px] text-slate-500 font-black uppercase mb-2 tracking-[0.2em]">Tu Código de Referido</p>
+                <input type="text" id="share-link" readonly 
+                       class="bg-transparent w-full text-center text-red-500 font-black text-sm outline-none"
+                       aria-label="Enlace de referencia">
+            </div>
+            <div class="grid grid-cols-1 gap-3">
+                <button id="copy-link-btn" 
+                        class="w-full py-4 bg-white/10 rounded-2xl font-black text-[9px] uppercase hover:bg-white/20 transition-all">
+                    Copiar Credencial
+                </button>
+                <a id="wa-share" href="#" target="_blank" 
+                   class="w-full py-4 bg-green-600 rounded-2xl font-black text-[9px] uppercase flex items-center justify-center gap-3 shadow-lg shadow-green-600/20 hover:bg-green-700 transition-all">
+                    <i class="fab fa-whatsapp text-lg"></i> Desplegar en WhatsApp
+                </a>
+                <button id="view-network-btn" 
+                        class="w-full py-4 bg-red-600 rounded-2xl font-black text-[9px] uppercase transition-all hover:scale-[1.02] hover:bg-red-700">
+                    <i class="fas fa-eye mr-2"></i> Ver Mi Posición en el Árbol
+                </button>
+            </div>
+        </div>
+    </section>
+</main>
+</div>
+
+<!-- PANTALLA 2: ÁRBOL DE RED -->
+<div id="screen-network" class="screen">
+<main class="flex flex-col lg:flex-row min-h-screen p-4 lg:p-8 pt-28 lg:pt-32 gap-8 relative z-10">
+    <section class="w-full lg:w-[420px] flex flex-col gap-6 reveal" id="sidebar-info">
+        <div id="admin-suite" class="glass p-8 border-red-600/20">
+            <p class="text-[8px] font-black text-red-500 uppercase tracking-[0.4em] mb-4">Terminal Administrativa</p>
+            <div class="grid grid-cols-2 gap-3">
+                <button id="open-stats-btn" 
+                        class="bg-white/5 hover:bg-red-600 p-4 rounded-2xl flex flex-col items-center gap-2 group transition-all hover:scale-[1.05]">
+                    <i class="fas fa-layer-group text-lg"></i>
+                    <span class="text-[8px] font-black uppercase tracking-widest">Analíticas</span>
+                </button>
+                <button id="logout-admin-btn" 
+                        class="bg-white/5 hover:bg-slate-800 p-4 rounded-2xl flex flex-col items-center gap-2 transition-all hover:scale-[1.05]">
+                    <i class="fas fa-power-off text-lg text-red-500"></i>
+                    <span class="text-[8px] font-black uppercase tracking-widest text-slate-400">Desconectar</span>
+                </button>
+               
+            </div>
+        </div>
+    </section>
+
+    <section id="visualizer" class="flex-grow glass relative overflow-hidden reveal" style="animation-delay: 0.2s;">
+        <div id="loading-skeleton" class="absolute inset-0 flex items-center justify-center z-10 bg-black/30 backdrop-blur-sm">
+            <div class="text-center">
+                <div class="w-20 h-20 border-4 border-red-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+                <p class="text-[10px] font-black uppercase tracking-widest text-slate-500">Cargando Red...</p>
+            </div>
+        </div>
+        
+        <div id="network-canvas" class="w-full h-full cursor-grab active:cursor-grabbing tree-container"></div>
+        
+        <div class="zoom-controls">
+            <button class="zoom-btn" id="zoom-in-btn" title="Zoom In" aria-label="Acercar zoom">
+                <i class="fas fa-plus"></i>
+            </button>
+            <button class="zoom-btn" id="zoom-out-btn" title="Zoom Out" aria-label="Alejar zoom">
+                <i class="fas fa-minus"></i>
+            </button>
+            <button class="zoom-btn" id="zoom-reset-btn" title="Reset" aria-label="Restablecer zoom">
+                <i class="fas fa-compress"></i>
+            </button>
+        </div>
+
+        <div class="absolute bottom-6 right-6 lg:bottom-8 lg:right-8 flex gap-4">
+            <div class="glass px-4 lg:px-6 py-2 lg:py-3 text-[10px] font-black uppercase tracking-widest border-white/5 flex items-center gap-3">
+                <span class="w-2 h-2 rounded-full bg-red-600 animate-ping"></span>
+                Sincronización Live
+            </div>
+        </div>
+    </section>
+</main>
+</div>
+
+<!-- MODAL: ACCESO PÚBLICO -->
+<div id="public-access-modal" class="fixed inset-0 bg-black/95 backdrop-blur-2xl hidden items-center justify-center z-[9999] p-4">
+    <div class="glass p-8 lg:p-12 w-full max-w-sm text-center scale-in border-blue-500/30">
+        <div class="w-20 h-20 bg-blue-600 rounded-[2rem] flex items-center justify-center mx-auto mb-8 shadow-2xl shadow-blue-600/40">
+            <i class="fas fa-id-card text-3xl text-white"></i>
+        </div>
+        <h2 class="text-2xl font-black mb-2 uppercase tracking-tighter">Acceso Público</h2>
+        <p class="text-[9px] text-slate-400 font-bold uppercase tracking-widest mb-6">Ingresa tu cédula para ver el árbol</p>
+        <input type="number" id="public-cedula" placeholder="NÚMERO DE CÉDULA" 
+               class="w-full bg-white/5 border border-white/10 p-5 rounded-2xl text-center font-black mb-4 outline-none"
+               aria-label="Número de cédula">
+        <button id="verify-public" 
+                class="w-full bg-blue-600 text-white py-5 rounded-2xl font-black uppercase text-xs tracking-widest hover:bg-blue-700 transition-all">
+            Verificar Identidad
+        </button>
+        <button id="cancel-public-btn" 
+                class="mt-6 text-[9px] text-slate-500 font-bold uppercase tracking-[0.3em] hover:text-white transition-colors">
+            Cancelar
+        </button>
+    </div>
+</div>
+
+<!-- MODAL: ACCESO ADMIN -->
+<div id="admin-gate" class="fixed inset-0 bg-black/95 backdrop-blur-2xl hidden items-center justify-center z-[9999] p-4">
+    <div class="glass p-8 lg:p-12 w-full max-w-sm text-center scale-in border-red-600/30">
+        <div class="w-20 h-20 bg-red-600 rounded-[2rem] flex items-center justify-center mx-auto mb-8 shadow-2xl shadow-red-600/40 rotate-12">
+            <i class="fas fa-fingerprint text-3xl text-white"></i>
+        </div>
+        <h2 class="text-2xl font-black mb-2 uppercase tracking-tighter">Terminal de Seguridad</h2>
+        <p class="text-[9px] text-slate-400 font-bold uppercase tracking-widest mb-6">Solo personal autorizado</p>
+        <input type="password" id="admin-key" placeholder="••••••••" 
+               class="w-full bg-white/5 border border-white/10 p-5 rounded-2xl text-center font-black tracking-[1.2em] mb-4 outline-none"
+               aria-label="Contraseña de administrador">
+        <button id="verify-key" 
+                class="w-full bg-white text-black py-5 rounded-2xl font-black uppercase text-xs tracking-widest hover:bg-red-600 hover:text-white transition-all">
+            Verificar Identidad
+        </button>
+        <button id="cancel-admin-btn" 
+                class="mt-6 text-[9px] text-slate-500 font-bold uppercase tracking-[0.3em] hover:text-white transition-colors">
+            Cancelar Acceso
+        </button>
+    </div>
+</div>
+
+<div id="side-panel">
+    <div id="side-panel-loader" class="h-1 w-full bg-red-600 absolute top-0 left-0 hidden animate-pulse"></div>
+    <button id="close-panel-btn" class="absolute top-10 left-10 text-slate-500 hover:text-white transition-all z-[10001]" aria-label="Cerrar panel">
+        <i class="fas fa-arrow-right text-xl"></i>
+    </button>
+    <div id="side-content" class="p-8 lg:p-12 pt-28 h-full overflow-y-auto"></div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getFirestore, collection, addDoc, query, where, getDocs, serverTimestamp, updateDoc, orderBy } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    // ========== CONFIGURACIÓN Y VARIABLES GLOBALES ==========
+    const firebaseConfig = {
+        apiKey: "AIzaSyDK8bGOimHzXQ70PcjyL8EUxbPV9nI7Aq8",
+        authDomain: "red-directa-l---102.firebaseapp.com",
+        projectId: "red-directa-l---102",
+        storageBucket: "red-directa-l---102.firebasestorage.app",
+        messagingSenderId: "494736804756",
+        appId: "1:494736804756:web:edc69cfd9626e608e39d81"
+    };
+
+    // Inicializar Firebase
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    
+    // Variables globales
+    let refID = null;
+    let currentUserData = null;
+    let currentAccessMode = null;
+    let currentData = [];
+    let globalZoom = null;
+    let globalSvg = null;
+    const ADMIN_PASS = "L102-2024"; // ⚠️ CAMBIAR EN PRODUCCIÓN
+    
+    // Obtener parámetros de URL
+    function getURLParam(param) {
+        const urlParams = new URLSearchParams(window.location.search);
+        return urlParams.get(param);
+    }
+    
+    // Obtener refID de la URL
+    refID = getURLParam('ref') || "ROOT_ISRAEL";
+    
+    // ========== FUNCIONES UTILITARIAS ==========
+    
+    // Función para mostrar toast notifications
+    function showToast(message, type = 'info') {
+        const container = document.querySelector('.toast-container');
+        const toast = document.createElement('div');
+        toast.className = `toast ${type}`;
+        
+        const icon = {
+            success: 'fa-check-circle',
+            error: 'fa-exclamation-circle',
+            warning: 'fa-exclamation-triangle',
+            info: 'fa-info-circle'
+        }[type];
+        
+        toast.innerHTML = `
+            <i class="fas ${icon}"></i>
+            <span>${message}</span>
+        `;
+        
+        container.appendChild(toast);
+        
+        // Mostrar toast
+        setTimeout(() => toast.classList.add('show'), 10);
+        
+        // Eliminar después de 5 segundos
+        setTimeout(() => {
+            toast.classList.remove('show');
+            setTimeout(() => {
+                if (toast.parentNode) {
+                    toast.parentNode.removeChild(toast);
+                }
+            }, 400);
+        }, 5000);
+    }
+    
+    // Función para cambiar de pantalla
+    function showScreen(screenId) {
+        // Ocultar todas las pantallas
+        document.querySelectorAll('.screen').forEach(screen => {
+            screen.classList.remove('active');
+        });
+        
+        // Mostrar pantalla solicitada
+        const targetScreen = document.getElementById(screenId);
+        if (targetScreen) {
+            targetScreen.classList.add('active');
+        }
+        
+        // Mostrar/ocultar botón de volver
+        const backBtn = document.getElementById('back-to-landing');
+        if (screenId === 'screen-landing') {
+            backBtn.style.display = 'none';
+            document.getElementById('main-header').style.opacity = '0';
+        } else {
+            backBtn.style.display = 'flex';
+            document.getElementById('main-header').style.opacity = '1';
+        }
+    }
+    
+    // Función para mostrar badge de modo
+    function showModeBadge(mode) {
+        const badge = document.getElementById('mode-badge');
+        badge.textContent = {
+            'public': 'Acceso Público',
+            'registered': 'Usuario Registrado',
+            'admin': 'Administrador'
+        }[mode];
+        
+        badge.className = `access-mode-badge mode-${mode}`;
+        badge.style.display = 'block';
+    }
+    
+    // ========== MANEJO DE FORMULARIO ==========
+    
+    document.getElementById("main-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById("f-submit");
+        const originalText = btn.innerHTML;
+        btn.disabled = true; 
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> ESTABLECIENDO ENLACE...';
+
+        try {
+            // ✅ VALIDACIÓN Y LIMPIEZA DE DATOS
+            const nombre = document.getElementById("f-nombre").value.trim().toUpperCase();
+            const cedula = document.getElementById("f-cedula").value.trim();
+            const whatsapp = document.getElementById("f-whatsapp").value.trim();
+            const municipio = document.getElementById("f-municipio").value.trim().toUpperCase();
+            const barrio = document.getElementById("f-barrio").value.trim().toUpperCase();
+
+            // ✅ VALIDACIONES ESPECÍFICAS
+            if(!nombre || nombre.length < 3) {
+                showToast("⚠️ Ingresa un nombre válido (mínimo 3 caracteres)", "warning");
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+                return;
+            }
+
+            if(!cedula || cedula.length < 6) {
+                showToast("⚠️ La cédula debe tener al menos 6 dígitos", "warning");
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+                return;
+            }
+
+            if(!whatsapp || whatsapp.length < 10) {
+                showToast("⚠️ Ingresa un número de WhatsApp válido", "warning");
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+                return;
+            }
+
+            if(!municipio || municipio.length < 3) {
+                showToast("⚠️ Ingresa un municipio válido", "warning");
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+                return;
+            }
+
+            if(!barrio || barrio.length < 3) {
+                showToast("⚠️ Ingresa un barrio válido", "warning");
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+                return;
+            }
+            
+            if (refID && refID !== "ROOT_ISRAEL") {
+    const qRef = query(collection(db, "personas"), where("codigoPropio", "==", refID));
+    const snapRef = await getDocs(qRef);
+    if (snapRef.empty) {
+        showToast("⚠️ Código de referido inválido - No existe en el sistema", "error");
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+        return;
+    }
+}
+
+            // ✅ VERIFICAR SI LA CÉDULA YA EXISTE
+            const q = query(collection(db, "personas"), where("cedula", "==", cedula));
+            const snap = await getDocs(q);
+
+            if (!snap.empty) {
+                showToast("⚠️ CÉDULA YA REGISTRADA EN EL SISTEMA", "warning");
+                btn.disabled = false; 
+                btn.innerHTML = originalText;
+                return;
+            }
+
+            // ✅ VERIFICAR SI EL NOMBRE YA EXISTE
+            const qNombre = query(collection(db, "personas"), where("nombre", "==", nombre));
+            const snapNombre = await getDocs(qNombre);
+
+           if (!snapNombre.empty) {
+               showToast("⚠️ NOMBRE YA REGISTRADO, POR FAVOR ESCRIBIR NOMBRE COMPLETO", "warning");
+               btn.disabled = false; 
+               btn.innerHTML = originalText;
+               return; 
+            }
+            
+            // ✅ GENERAR CÓDIGO ÚNICO
+            const miCod = Math.random().toString(36).substring(2, 9).toUpperCase();
+            
+            const userObj = {
+                nombre: nombre,
+                cedula: cedula,
+                whatsapp: whatsapp,
+                municipio: municipio,
+                barrio: barrio,
+                codigoPropio: miCod,
+                invitadoPor: refID,
+                timestamp: serverTimestamp()
+            };
+
+            // ✅ GUARDAR EN FIRESTORE
+            await addDoc(collection(db, "personas"), userObj);
+
+            const link = `${window.location.origin}${window.location.pathname}?ref=${miCod}`;
+            document.getElementById("reg-card").classList.add("hidden");
+            document.getElementById("success-card").classList.remove("hidden");
+            document.getElementById("share-link").value = link;
+            document.getElementById("wa-share").href = `https://wa.me/57${whatsapp}?text=${encodeURIComponent('🚩 ¡Ya hago parte del sistema L-102 EL NUESTRO! Unete con mi link y apoyemos a EL NUESTRO: ' + link)}`;
+            
+            currentUserData = userObj;
+            showToast("✅ REGISTRO EXITOSO - BIENVENIDO A LA RED", "success");
+            
+        } catch (err) { 
+            console.error("❌ ERROR DETALLADO:", err);
+            
+            let errorMsg = "❌ ERROR DE COMUNICACIÓN CON EL SERVIDOR";
+            
+            if(err.code === 'permission-denied') {
+                errorMsg = "❌ ERROR DE PERMISOS - Contacta al administrador";
+            } else if(err.code === 'unavailable') {
+                errorMsg = "❌ SERVIDOR NO DISPONIBLE - Intenta de nuevo";
+            } else if(err.message && err.message.includes('network')) {
+                errorMsg = "❌ ERROR DE RED - Verifica tu conexión";
+            }
+            
+            showToast(errorMsg, "error");
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }
+    });
+
+    // ========== MANEJO DE NAVEGACIÓN ==========
+    
+    document.getElementById('back-to-landing').addEventListener('click', () => {
+        showScreen('screen-landing');
+        document.getElementById('mode-badge').style.display = 'none';
+        currentAccessMode = null;
+        currentUserData = null;
+    });
+
+    document.getElementById('view-network-btn').addEventListener('click', async () => {
+        if(!currentUserData) return;
+        currentAccessMode = 'registered';
+        showModeBadge('registered');
+        showScreen('screen-network');
+        await loadNetwork();
+    });
+
+    // ========== ACCESO PÚBLICO ==========
+    
+    document.getElementById('open-public-btn').addEventListener('click', () => {
+        document.getElementById('public-access-modal').classList.replace('hidden', 'flex');
+        document.getElementById('public-cedula').focus();
+    });
+
+    document.getElementById('cancel-public-btn').addEventListener('click', () => {
+        document.getElementById('public-access-modal').classList.replace('flex', 'hidden');
+        document.getElementById('public-cedula').value = '';
+    });
+
+    document.getElementById('verify-public').addEventListener('click', async () => {
+        const cedula = document.getElementById('public-cedula').value.trim();
+        
+        if(!cedula) { 
+            showToast("⚠️ Ingresa tu cédula", "warning");
+            document.getElementById('public-cedula').focus();
+            return;
+        }
+
+        if(cedula.length < 6) {
+            showToast("⚠️ La cédula debe tener al menos 6 dígitos", "warning");
+            document.getElementById('public-cedula').focus();
+            return;
+        }
+
+        const btn = document.getElementById('verify-public');
+        const originalText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Verificando...';
+
+        try {
+            const q = query(collection(db, "personas"), where("cedula", "==", cedula));
+            const snap = await getDocs(q);
+
+            if(snap.empty) {
+                showToast("❌ Cédula no registrada en el sistema", "error");
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+                document.getElementById('public-cedula').focus();
+                return;
+            }
+
+            snap.forEach(doc => currentUserData = doc.data());
+            currentAccessMode = 'public';
+            document.getElementById('public-access-modal').classList.replace('flex', 'hidden');
+            document.getElementById('public-cedula').value = '';
+            showModeBadge('public');
+            showScreen('screen-network');
+            await loadNetwork();
+
+        } catch(err) {
+            console.error("❌ ERROR EN VERIFICACIÓN:", err);
+            showToast("❌ Error de verificación - Intenta de nuevo", "error");
+        }
+
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+    });
+
+    // Permitir Enter en el input de cédula pública
+    document.getElementById('public-cedula').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            document.getElementById('verify-public').click();
+        }
+    });
+
+    // ========== ACCESO ADMIN ==========
+    
+    document.querySelector('.admin-trigger').addEventListener('click', () => {
+        document.getElementById('admin-gate').classList.replace('hidden', 'flex');
+        document.getElementById('admin-key').focus();
+    });
+
+    document.getElementById('cancel-admin-btn').addEventListener('click', () => {
+        document.getElementById('admin-gate').classList.replace('flex', 'hidden');
+        document.getElementById('admin-key').value = '';
+    });
+
+    document.getElementById('verify-key').addEventListener('click', async () => {
+        const key = document.getElementById('admin-key').value.trim();
+        
+        if(!key) {
+            showToast("⚠️ Ingresa la contraseña", "warning");
+            document.getElementById('admin-key').focus();
+            return;
+        }
+
+        if(key === ADMIN_PASS) {
+            currentAccessMode = 'admin';
+            document.getElementById('admin-gate').classList.replace('flex', 'hidden');
+            document.getElementById('admin-key').value = '';
+            showModeBadge('admin');
+            showScreen('screen-network');
+            await loadNetwork();
+            showToast("✅ Acceso admin concedido", "success");
+        } else {
+            showToast("❌ Contraseña incorrecta - Acceso denegado", "error");
+            document.getElementById('admin-key').value = '';
+            document.getElementById('admin-key').focus();
+        }
+    });
+
+    // Permitir Enter en el input de contraseña admin
+    document.getElementById('admin-key').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            document.getElementById('verify-key').click();
+        }
+    });
+
+    // ========== BOTÓN ANALÍTICAS - FIXED ==========
+    
+    // Función para configurar el botón de analíticas
+    function setupAnalyticsButton() {
+        const statsBtn = document.getElementById('open-stats-btn');
+        if (statsBtn) {
+            // Remover cualquier event listener previo
+            const newStatsBtn = statsBtn.cloneNode(true);
+            statsBtn.parentNode.replaceChild(newStatsBtn, statsBtn);
+            
+            newStatsBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                if(currentAccessMode !== 'admin') {
+                    showToast("❌ Acceso restringido - Solo administradores", "error");
+                    return;
+                }
+                
+                const data = currentData;
+                if (data.length === 0) {
+                    showToast("❌ No hay datos para analizar", "warning");
+                    return;
+                }
+                
+                // Calcular estadísticas
+                const referidosPorPadre = data.reduce((acc, p) => {
+                    const padre = p.invitadoPor || "ROOT_ISRAEL";
+                    acc[padre] = (acc[padre] || 0) + 1;
+                    return acc;
+                }, {});
+                
+                let topLiderID = "", maxReferidos = 0;
+                Object.entries(referidosPorPadre).forEach(([id, count]) => {
+                    if (count > maxReferidos && id !== "ROOT_ISRAEL") {
+                        maxReferidos = count;
+                        topLiderID = id;
+                    }
+                });
+                
+                const topLiderObj = data.find(p => p.codigoPropio === topLiderID);
+                const nombreTopLider = topLiderObj ? topLiderObj.nombre : "SIN REGISTROS";
+
+                const barriosCounts = data.reduce((acc, p) => {
+                    const b = p.barrio || "DESCONOCIDO";
+                    acc[b] = (acc[b] || 0) + 1;
+                    return acc;
+                }, {});
+                const topBarrio = Object.keys(barriosCounts).sort((a, b) => barriosCounts[b] - barriosCounts[a])[0] || "N/A";
+                const cantBarrio = barriosCounts[topBarrio] || 0;
+
+                const muniCounts = data.reduce((acc, p) => {
+                    const m = p.municipio || "DESCONOCIDO";
+                    acc[m] = (acc[m] || 0) + 1;
+                    return acc;
+                }, {});
+                const rankingMuni = Object.entries(muniCounts).sort((a, b) => b[1] - a[1]);
+
+                let ui = `
+                    <h2 class="text-2xl font-black mb-10 text-red-600 uppercase italic">Inteligencia L-102</h2>
+                    <div class="space-y-6">
+                        <div class="bg-white/5 p-6 rounded-[2rem] border border-white/10">
+                            <p class="text-[8px] text-red-500 font-black uppercase mb-3 tracking-[0.3em]">Líder con más nodos</p>
+                            <div class="flex items-center gap-4">
+                                <div class="bg-red-600/20 p-3 rounded-xl"><i class="fas fa-crown text-red-600"></i></div>
+                                <div class="overflow-hidden">
+                                    <p class="text-sm font-black text-white uppercase truncate">${nombreTopLider}</p>
+                                    <p class="text-[10px] text-slate-500 font-bold">${maxReferidos} NODOS</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-white/5 p-6 rounded-[2rem] border border-white/10">
+                            <p class="text-[8px] text-red-500 font-black uppercase mb-3 tracking-[0.3em]">Barrio con más presencia</p>
+                            <div class="flex items-center gap-4">
+                                <div class="bg-white/10 p-3 rounded-xl"><i class="fas fa-map-marker-alt text-white"></i></div>
+                                <div>
+                                    <p class="text-sm font-black text-white uppercase">${topBarrio}</p>
+                                    <p class="text-[10px] text-slate-500 font-bold">${cantBarrio} LÍDERES</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-white/5 p-6 rounded-[2rem] border border-white/10">
+                            <p class="text-[8px] text-red500 font-black uppercase mb-4 tracking-[0.3em]">Top Municipios</p>
+                            <div class="space-y-3">`;
+                
+                // Añadir municipios (máximo 5)
+                rankingMuni.slice(0, 5).forEach(([m, c]) => {
+                    ui += `
+                        <div class="flex justify-between items-center bg-black/20 p-3 rounded-xl">
+                            <span class="text-[10px] font-black text-slate-300">${m}</span>
+                            <span class="text-[10px] font-black text-white bg-red-600 px-3 py-1 rounded-full">${c}</span>
+                        </div>
+                    `;
+                });
+                
+                ui += `
+                            </div>
+                        </div>
+                    </div>
+                    <button id="download-csv-btn" class="w-full mt-10 bg-white text-black py-5 rounded-[2rem] font-black text-[10px] uppercase hover:bg-red-600 hover:text-white transition-all">
+                        <i class="fas fa-download mr-2"></i> Exportar CSV
+                    </button>`;
+                
+                document.getElementById("side-content").innerHTML = ui;
+                document.getElementById("side-panel").classList.add("active");
+                
+                // Agregar evento para el botón de exportación
+                setTimeout(() => {
+                    const downloadBtn = document.getElementById('download-csv-btn');
+                    if (downloadBtn) {
+                        downloadBtn.addEventListener('click', () => {
+                            let csv = "NOMBRE,CEDULA,WHATSAPP,MUNICIPIO,BARRIO,CODIGO_REF,INVITADO_POR\n";
+                            currentData.forEach(p => {
+                                csv += `"${p.nombre}","${p.cedula}","${p.whatsapp}","${p.municipio}","${p.barrio}","${p.codigoPropio}","${p.invitadoPor}"\n`;
+                            });
+                            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                            const a = document.createElement('a'); 
+                            a.href = URL.createObjectURL(blob); 
+                            a.download = `L102_INTELIGENCIA_${new Date().toISOString().split('T')[0]}.csv`; 
+                            document.body.appendChild(a);
+                            a.click();
+                            document.body.removeChild(a);
+                            showToast("✅ Base de datos exportada", "success");
+                        });
+                    }
+                }, 100);
+            });
+        }
+    }
+    
+    // ========== BOTÓN LOGOUT - FIXED ==========
+    
+    function setupLogoutButton() {
+        const logoutBtn = document.getElementById('logout-admin-btn');
+        if (logoutBtn) {
+            // Remover cualquier event listener previo
+            const newLogoutBtn = logoutBtn.cloneNode(true);
+            logoutBtn.parentNode.replaceChild(newLogoutBtn, logoutBtn);
+            
+            newLogoutBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                currentAccessMode = null;
+                currentUserData = null;
+                showScreen('screen-landing');
+                document.getElementById('mode-badge').style.display = 'none';
+                showToast("✅ Sesión de administrador cerrada", "success");
+            });
+        }
+    }
+    
+    // Configurar botones cuando se carga la red
+    function setupAdminButtons() {
+        setupAnalyticsButton();
+        setupLogoutButton();
+    }
+
+    document.getElementById('copy-link-btn').addEventListener('click', async () => {
+        const link = document.getElementById("share-link").value;
+        const btn = document.getElementById('copy-link-btn');
+        const originalText = btn.innerHTML;
+        
+        try {
+            await navigator.clipboard.writeText(link);
+            btn.innerHTML = '<i class="fas fa-check mr-2"></i> ¡LINK COPIADO!';
+            showToast("✅ Link copiado al portapapeles", "success");
+            setTimeout(() => { btn.innerHTML = originalText; }, 2000);
+        } catch(err) {
+            console.error("Error al copiar:", err);
+            showToast("⚠️ No se pudo copiar - Intenta manualmente", "warning");
+        }
+    });
+
+    document.getElementById('close-panel-btn').addEventListener('click', () => {
+        document.getElementById("side-panel").classList.remove("active");
+    });
+
+    // ========== CONTROLES DE ZOOM ==========
+    
+    document.getElementById('zoom-in-btn').addEventListener('click', () => {
+        if(globalZoom && globalSvg) {
+            globalSvg.transition().duration(300).call(globalZoom.scaleBy, 1.3);
+        }
+    });
+
+    document.getElementById('zoom-out-btn').addEventListener('click', () => {
+        if(globalZoom && globalSvg) {
+            globalSvg.transition().duration(300).call(globalZoom.scaleBy, 0.7);
+        }
+    });
+
+    document.getElementById('zoom-reset-btn').addEventListener('click', () => {
+        if(globalZoom && globalSvg) {
+            const container = document.getElementById("network-canvas");
+            const w = container.clientWidth;
+            const h = container.clientHeight;
+            // Zoom centrado en el árbol vertical
+            globalSvg.transition().duration(800).call(globalZoom.transform, 
+                d3.zoomIdentity.translate(w/2, h/4).scale(0.6)
+            );
+        }
+    });
+
+    // ========== CARGA Y VISUALIZACIÓN DE LA RED ==========
+    
+    async function loadNetwork() {
+        document.getElementById('loading-skeleton').style.display = 'flex';
+        
+        try {
+            const q = query(collection(db, "personas"), orderBy("timestamp", "asc"));
+const snap = await getDocs(q);
+            const raw = []; 
+            snap.forEach(doc => raw.push(doc.data()));
+            currentData = raw;
+
+            const headerHTML = `
+                <div class="glass px-6 lg:px-10 py-4 lg:py-5 flex items-center justify-between">
+                    <div class="flex items-center gap-4 lg:gap-6">
+                        <div class="relative">
+                            <div class="absolute -inset-2 bg-red-600 rounded-full blur opacity-20 animate-pulse"></div>
+                            <div class="bg-red-600 text-white font-black italic px-4 py-1.5 rounded-full text-xs lg:text-sm relative">L-102</div>
+                        </div>
+                        <div class="h-8 w-[1px] bg-white/10 hidden lg:block"></div>
+                        <h1 class="text-[9px] lg:text-xs font-bold uppercase tracking-[0.3em] lg:tracking-[0.5em] text-slate-400">Israel Obregón <span class="text-white">2026 - 2030</span></h1>
+                    </div>
+
+                    <div class="hidden md:flex items-center gap-12">
+                        <div class="group">
+                            <p class="text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1">Volumen de Red</p>
+                            <div class="flex items-baseline gap-2">
+                                <span class="text-2xl font-black">${raw.length + 1}</span>
+                                <span class="text-[10px] text-green-500 font-bold tracking-tighter"><i class="fas fa-caret-up"></i> ONLINE</span>
+                            </div>
+                        </div>
+                        <div class="group">
+                            <p class="text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1">Fortaleza Territorial</p>
+                            <div class="flex items-baseline gap-2">
+                                <span class="text-2xl font-black text-red-600">DEP. CESAR</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    ${currentAccessMode !== 'public' ? `
+                    <div class="relative w-40 lg:w-64 group">
+                        <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 text-xs transition-colors group-focus-within:text-red-600"></i>
+                        <input type="text" id="global-search" placeholder="LOCALIZAR..." class="w-full pl-10 pr-4 py-2.5 rounded-full text-[10px] font-bold uppercase tracking-widest bg-white/5 border border-white/10 outline-none">
+                    </div>
+                    ` : '<div class="text-[8px] text-slate-500 font-black uppercase">Vista Limitada</div>'}
+                </div>
+            `;
+            
+            document.getElementById('main-header').innerHTML = headerHTML;
+            drawOptimizedVerticalTree(raw);
+            
+            // Configurar botones admin después de cargar
+            setupAdminButtons();
+            
+            const corregirBtn = document.getElementById('corregir-datos-btn');
+if (corregirBtn) {
+    corregirBtn.addEventListener('click', async () => {
+        if (confirm('¿Ejecutar corrección de datos? Solo una vez.')) {
+            await corregirJerarquiaFirestore();
+        }
+    });
+}
+            
+            setTimeout(() => {
+                document.getElementById('loading-skeleton').style.display = 'none';
+            }, 800);
+            
+        } catch(err) {
+            console.error("❌ ERROR AL CARGAR RED:", err);
+            showToast("❌ Error al cargar la red - Verifica tu conexión", "error");
+            document.getElementById('loading-skeleton').style.display = 'none';
+        }
+    }
+
+ function drawOptimizedVerticalTree(data) {
+    // Limpiar contenedor
+    d3.select("#network-canvas").selectAll("*").remove();
+    
+    const container = document.getElementById("network-canvas");
+    const width = container.clientWidth;
+    const height = container.clientHeight;
+    
+    // Crear SVG
+    const svg = d3.select("#network-canvas")
+        .append("svg")
+        .attr("width", width)
+        .attr("height", height)
+        .attr("id", "tree-svg")
+        .style("background", "transparent");
+    
+    // Crear grupo principal
+    const g = svg.append("g");
+    
+    // Configurar zoom
+    const zoom = d3.zoom()
+        .scaleExtent([0.1, 5])
+        .on("zoom", (event) => {
+            g.attr("transform", event.transform);
+        });
+    
+    svg.call(zoom);
+    globalZoom = zoom;
+    globalSvg = svg;
+    
+    // ✅ PREPARAR DATOS CON CORRECCIÓN DE JERARQUÍA
+    const hierarchyData = [
+        { id: "ROOT_ISRAEL", name: "ISRAEL OBREGÓN", parent: null, root: true },
+        { id: "KEVIN_TORRES", name: "KEVIN TORRES", parent: "ROOT_ISRAEL", meta: { cedula: 'ADMIN' } },
+        { id: "GERMAN_MANTILLA", name: "GERMÁN MANTILLA", parent: "ROOT_ISRAEL", meta: { cedula: 'ADMIN' } }
+    ];
+    
+    // ✅ CONSTRUCCIÓN EN 2 PASADAS (SOLUCIÓN AL PROBLEMA)
+    const ids = new Set(hierarchyData.map(h => h.id));
+    const nodosTemporales = [];
+    
+    // Paso 1: Registrar TODOS los códigos propios primero
+    data.forEach(p => {
+        if(!p.codigoPropio || p.codigoPropio === "KEVIN_TORRES" || p.codigoPropio === "GERMAN_MANTILLA") return;
+        ids.add(p.codigoPropio);
+        nodosTemporales.push(p);
+    });
+    
+    // Paso 2: Construir jerarquía con el Set completo
+    let nodosOrfanos = 0;
+    nodosTemporales.forEach(p => {
+        // Validar que el código invitadoPor exista en el sistema
+        let parenteValido = "ROOT_ISRAEL"; // Por defecto
+        
+        if(p.invitadoPor && ids.has(p.invitadoPor)) {
+            parenteValido = p.invitadoPor; // Padre existe, asignarlo
+        } else if(p.invitadoPor && p.invitadoPor !== "ROOT_ISRAEL") {
+            // Padre no existe en el sistema, reportar
+            console.warn(`⚠️ Nodo huérfano: ${p.nombre} (${p.codigoPropio}) → Padre inexistente: ${p.invitadoPor}`);
+            nodosOrfanos++;
+        }
+        
+        hierarchyData.push({
+            id: p.codigoPropio,
+            parent: parenteValido,
+            name: p.nombre,
+            meta: p
+        });
+    });
+    
+    if(nodosOrfanos > 0) {
+        showToast(`⚠️ ${nodosOrfanos} nodos con referidos inválidos asignados a ROOT`, "warning");
+    }
+    
+    console.log(`✅ Jerarquía construida: ${hierarchyData.length} nodos, ${nodosOrfanos} huérfanos corregidos`);
+    
+    // Crear jerarquía
+    const stratify = d3.stratify()
+        .id(d => d.id)
+        .parentId(d => d.parent);
+    
+    const root = stratify(hierarchyData);
+    
+    // Configurar árbol VERTICAL con ESPACIADO AUMENTADO
+    const treeLayout = d3.tree()
+        .size([
+            width * (width < 768 ? 2.5 : 2.0),
+            height * (width < 768 ? 2.2 : 1.8)
+        ])
+        .separation((a, b) => {
+            const baseSeparation = width < 768 ? 4.5 : 3.8;
+            const branchSeparation = width < 768 ? 5.5 : 4.8;
+            
+            if (a.parent === b.parent) {
+                return baseSeparation;
+            }
+            return branchSeparation;
+        });
+    
+    treeLayout(root);
+    
+    // Patrón para la imagen del nodo raíz
+    const defs = svg.append("defs");
+    const pattern = defs.append("pattern")
+        .attr("id", "headPattern")
+        .attr("width", 1)
+        .attr("height", 1)
+        .attr("patternContentUnits", "objectBoundingBox");
+    
+    pattern.append("image")
+        .attr("xlink:href", "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ7sjPVJlByuC0x0KBw4myyEJKTT9-6ekSg-g&s")
+        .attr("width", 1)
+        .attr("height", 1)
+        .attr("preserveAspectRatio", "xMidYMid slice");
+    
+    // Enlaces CURVOS
+    const link = g.append("g")
+        .selectAll("path")
+        .data(root.links())
+        .enter()
+        .append("path")
+        .attr("class", "link")
+        .attr("d", d => {
+            const sourceX = d.source.x;
+            const sourceY = d.source.y + (width < 768 ? 40 : 35);
+            const targetX = d.target.x;
+            const targetY = d.target.y - (width < 768 ? 40 : 35);
+            
+            const curvature = width < 768 ? 0.35 : 0.30;
+            
+            const controlX1 = sourceX + (targetX - sourceX) * 0.4;
+            const controlY1 = sourceY + (targetY - sourceY) * curvature;
+            const controlX2 = sourceX + (targetX - sourceX) * 0.6;
+            const controlY2 = sourceY + (targetY - sourceY) * (1 - curvature);
+            
+            return `M${sourceX},${sourceY} 
+                    C${controlX1},${controlY1} 
+                     ${controlX2},${controlY2} 
+                     ${targetX},${targetY}`;
+        })
+        .style("stroke-width", width < 768 ? "1.2px" : "1.5px")
+        .style("stroke-opacity", width < 768 ? "0.7" : "0.6");
+    
+    // Nodos
+    const node = g.append("g")
+        .selectAll("g")
+        .data(root.descendants())
+        .enter()
+        .append("g")
+        .attr("class", "node")
+        .attr("transform", d => `translate(${d.x},${d.y})`)
+        .on("click", (event, d) => {
+            event.stopPropagation();
+            showSideInfo(d);
+        });
+    
+    // Círculos de los nodos
+    node.append("circle")
+        .attr("r", d => {
+            if (d.data.root) {
+                return width < 640 ? 32 : width < 1024 ? 38 : 48;
+            }
+            return width < 640 ? 14 : width < 1024 ? 16 : 20;
+        })
+        .attr("fill", d => d.data.root ? "url(#headPattern)" : "#E30613")
+        .attr("stroke", "white")
+        .attr("stroke-width", width < 768 ? 1.5 : 2)
+        .style("cursor", "pointer")
+        .style("filter", "drop-shadow(0 2px 4px rgba(0,0,0,0.3))");
+    
+    // Etiquetas de los nodos
+    node.append("text")
+        .attr("dy", d => {
+            if (d.data.root) return width < 768 ? "4.5em" : "5.5em";
+            return width < 768 ? "2.8em" : "3.5em";
+        })
+        .attr("text-anchor", "middle")
+        .attr("fill", "white")
+        .style("font-size", d => {
+            if (d.data.root) return width < 640 ? "9px" : width < 1024 ? "10px" : "11px";
+            return width < 640 ? "7px" : width < 1024 ? "8px" : "9px";
+        })
+        .style("font-weight", "800")
+        .style("text-transform", "uppercase")
+        .style("pointer-events", "none")
+        .text(d => {
+            const name = d.data.name;
+            const maxLength = width < 768 ? 14 : 16;
+            if (name.length > maxLength) {
+                return name.substring(0, maxLength - 2) + "..";
+            }
+            return name;
+        })
+        .style("paint-order", "stroke")
+        .style("stroke", "#020617")
+        .style("stroke-width", "3px")
+        .style("stroke-linecap", "round")
+        .style("stroke-linejoin", "round")
+        .style("letter-spacing", width < 768 ? "0.3px" : "0.5px")
+        .style("text-shadow", "0 1px 2px rgba(0,0,0,0.5)");
+    // Nuevo: Agregar conteo de hijos directos (sin modificar nada existente)
+     node.append("text")
+         .attr("dy", d => {
+             // Posición debajo del nombre, ajustada responsivamente
+             if (d.data.root) return width < 768 ? "6.0em" : "7.0em";  // Más abajo para el raíz
+             return width < 768 ? "4.0em" : "4.5em";  // Para nodos normales
+         })
+         .attr("text-anchor", "middle")
+         .attr("fill", "#E30613")  // Color rojo para destacar, como el tema de la app
+         .style("font-size", d => {
+             // Tamaño responsivo, más pequeño que el nombre
+             if (d.data.root) return width < 640 ? "8px" : width < 1024 ? "9px" : "10px";
+             return width < 640 ? "6px" : width < 1024 ? "7px" : "8px";
+         })
+         .style("font-weight", "bold")  // Negrita para visibilidad
+         .style("pointer-events", "none")  // No interfiere con clics
+         .style("paint-order", "stroke")  // Estilo similar al nombre para consistencia
+         .style("stroke", "#020617")
+         .style("stroke-width", "2px")
+         .style("stroke-linecap", "round")
+         .style("stroke-linejoin", "round")
+         .style("letter-spacing", width < 768 ? "0.2px" : "0.3px")
+         .style("text-shadow", "0 1px 2px rgba(0,0,0,0.5)")
+         .text(d => {
+             // Calcular hijos: Solo si hay acceso privilegiado (admin o registered)
+             if (currentAccessMode === 'public') return "";  // Ocultar en modo público para privacidad
+             const hijos = d.children ? d.children.length : 0;  // Conteo directo de hijos en la jerarquía D3
+             return `(${hijos})`;  // Formato simple, e.g., "(3)" para 3 hijos
+         });
+    
+    // Posicionamiento inicial adaptativo
+    const initialScale = Math.min(
+        width / (width * (width < 768 ? 2.5 : 2.0)), 
+        height / (height * (width < 768 ? 2.2 : 1.8))
+    ) * (width < 768 ? 0.4 : 0.5);
+    
+    svg.transition()
+        .duration(1000)
+        .call(zoom.transform, d3.zoomIdentity
+            .translate(width / 2 - (root.x || 0) * initialScale, height * (width < 768 ? 0.12 : 0.15))
+            .scale(initialScale));
+    
+    // Configurar búsqueda
+    if(currentAccessMode !== 'public') {
+        setTimeout(() => {
+            const searchInput = document.getElementById("global-search");
+            if(searchInput) {
+                let searchTimeout;
+                
+                searchInput.addEventListener("input", (e) => {
+                    clearTimeout(searchTimeout);
+                    searchTimeout = setTimeout(() => {
+                        const val = e.target.value.toUpperCase().trim();
+                        if(val.length < 2) { 
+                            node.style("opacity", 1); 
+                            return; 
+                        }
+                        
+                        node.style("opacity", d => 
+                            d.data.name && d.data.name.includes(val) ? 1 : 0.1
+                        );
+                        
+                        const found = root.descendants().find(d => 
+                            d.data.name && d.data.name.includes(val)
+                        );
+                        
+                        if(found) {
+                            svg.transition()
+                                .duration(800)
+                                .call(zoom.transform, 
+                                    d3.zoomIdentity
+                                        .translate(width/2 - found.x * initialScale, height/2 - found.y * initialScale)
+                                        .scale(initialScale * (width < 768 ? 3.0 : 2.5))
+                                );
+                        }
+                    }, 300);
+                });
+                
+                searchInput.addEventListener("keydown", (e) => {
+                    if (e.key === 'Escape') {
+                        searchInput.value = '';
+                        node.style("opacity", 1);
+                    }
+                });
+            }
+        }, 100);
+    }
+}
+    function showSideInfo(d) {
+        const panel = document.getElementById("side-panel");
+        const content = document.getElementById("side-content");
+        
+        let ui = `<div class="text-center mb-12">
+            <div class="w-32 h-32 rounded-[2.5rem] border-2 border-red-600 mx-auto mb-6 flex items-center justify-center bg-white/5 overflow-hidden rotate-6 shadow-2xl">
+                ${d.data.root ? `<img src="https://scontent.fbga1-4.fna.fbcdn.net/v/t39.30808-6/626155265_122113263963172131_9111027200999900597_n.jpg?_nc_cat=105&ccb=1-7&_nc_sid=127cfc&_nc_eui2=AeFyiLTCZ_esZ9fSN88eEqUi4olaozJfXp_iiVqjMl9en0agAJX94HDEJkdIj80b9nKnFq-m6A9trV3T3-HiyS-F&_nc_ohc=JVEFAxREHpAQ7kNvwGGmrU5&_nc_oc=AdnbwhqF6qacY0bcbkM24VocdbukgetFsaa1wRbPfB45r_KujWnoLqYEE5Kks0n0iiE&_nc_zt=23&_nc_ht=scontent.fbga1-4.fna&_nc_gid=cwM07h24uTuJWm5aRqQQrQ&oh=00_AfslezCCiughSrY5j3dWUmm-LRbs6cYh7g6kGwsYfCaF-Q&oe=69880C09">` : `<i class="fas fa-user-shield text-4xl text-red-600 -rotate-6"></i>`}
+            </div>
+            <h2 class="text-3xl font-black text-white leading-none mb-2">${d.data.name}</h2>
+            <p class="text-[10px] text-slate-500 font-bold uppercase tracking-[0.4em]">Estructura L-102</p>
+        </div>`;
+
+        if (currentAccessMode !== 'public') {
+            const hijos = d.children ? d.children.length : 0;
+            ui += `<div class="bg-white/5 p-6 rounded-[2rem] border border-white/10 mb-6">
+                <p class="text-[8px] text-red-500 font-black uppercase mb-2">Nodos Hijos Directos</p>
+                <p class="text-lg font-black text-white">${hijos}</p>
+            </div>`;
+        }
+
+        if (currentAccessMode === 'admin' && d.data.meta) {
+            const p = d.data.meta;
+            ui += `<div class="space-y-6">
+                <div class="bg-white/5 p-6 rounded-[2rem] border border-white/10">
+                    <p class="text-[8px] text-red-500 font-black uppercase mb-2">Credenciales</p>
+                    <p class="text-lg font-black text-white font-mono italic">CC ${p.cedula || '---'}</p>
+                </div>
+                <div class="bg-white/5 p-6 rounded-[2rem] border border-white/10">
+                    <p class="text-[8px] text-red-500 font-black uppercase mb-2">Ubicación</p>
+                    <p class="text-lg font-black text-white">${p.municipio || '---'}</p>
+                    <p class="text-xs text-slate-400 font-bold uppercase">${p.barrio || '---'}</p>
+                </div>
+                <a href="https://wa.me/57${p.whatsapp}" target="_blank" class="flex items-center justify-center gap-4 w-full bg-green-600 py-6 rounded-[2rem] font-black text-white text-[10px] uppercase shadow-xl hover:bg-green-700 transition-all">
+                    <i class="fab fa-whatsapp text-2xl"></i> WhatsApp Directo
+                </a>
+            </div>`;
+        } else if (!d.data.root && !d.data.meta) {
+            ui += `<div class="bg-blue-600/5 p-12 rounded-[2.5rem] border border-blue-600/10 text-center">
+                <i class="fas fa-lock text-4xl mb-6 text-blue-600/30"></i>
+                <p class="text-[10px] font-black uppercase text-slate-400">Información Protegida<br/>Acceso Limitado</p>
+            </div>`;
+        }
+
+        content.innerHTML = ui;
+        panel.classList.add("active");
+    }
+
+    // ========== INICIALIZACIÓN ==========
+    
+    window.addEventListener('DOMContentLoaded', () => {
+        if (refID && refID !== "ROOT_ISRAEL") {
+            showToast(`Bienvenido desde referencia: ${refID}`, "info");
+        }
+    });
+
+    // Manejar clics fuera del panel lateral para cerrarlo
+    document.addEventListener('click', (e) => {
+        const panel = document.getElementById("side-panel");
+        const closeBtn = document.getElementById("close-panel-btn");
+        
+        if (panel.classList.contains('active') && 
+            !panel.contains(e.target) && 
+            e.target !== closeBtn && 
+            !closeBtn.contains(e.target)) {
+            panel.classList.remove("active");
+        }
+    });
+
+    // Redimensionamiento responsivo con debounce
+    let resizeTimeout;
+    window.addEventListener('resize', () => {
+        clearTimeout(resizeTimeout);
+        resizeTimeout = setTimeout(() => {
+            if (currentAccessMode && currentData.length > 0) {
+                const networkScreen = document.getElementById('screen-network');
+                if (networkScreen && networkScreen.classList.contains('active')) {
+                    drawOptimizedVerticalTree(currentData);
+                    // Reconfigurar botones después de redibujar
+                    setupAdminButtons();
+                }
+            }
+        }, 250); // Debounce más rápido para mejor UX
+    });
+// ========== SCRIPT DE CORRECCIÓN DE DATOS ==========
+// Ejecutar UNA SOLA VEZ desde consola del navegador o como función temporal
+
+async function corregirJerarquiaFirestore() {
+    console.log("🔧 Iniciando corrección de jerarquía...");
+    
+    // Mapeo de correcciones (verifica duplicados y ajusta si es necesario)
+    const correcciones = [
+        // Hijos de DANIEL CAMACHO (1MWHLKH)
+        { cedula: "KEVIN FABIAN CLAVIJO NAVARRO", codigoPropio: "TTPGS6L", nuevoPadre: "1MWHLKH" },
+        { cedula: "KELLY DAYANIS RODRÍGUEZ CHIQUILLO", codigoPropio: "ALU7KDU", nuevoPadre: "1MWHLKH" },
+        { cedula: "YOENIS QUINTERO ARIAS", codigoPropio: "021HU4X", nuevoPadre: "1MWHLKH" },
+        { cedula: "ROSABEL PACHECO", codigoPropio: "J1QXN40", nuevoPadre: "1MWHLKH" },
+        { cedula: "YIRNELIS MARTINEZ LEÓN", codigoPropio: "58IS3PK", nuevoPadre: "1MWHLKH" },
+        { cedula: "SARA FENER ORTEGA OVALLOS", codigoPropio: "9F4WSR6", nuevoPadre: "1MWHLKH" },
+        { cedula: "TATIANA RIVERA", codigoPropio: "OERNMYP", nuevoPadre: "1MWHLKH" },
+        { cedula: "LIRIAN CAMACHO", codigoPropio: "EV9DGEJ", nuevoPadre: "1MWHLKH" },
+        { cedula: "MARIA LUCIDA CARRILLO CARRASCAL", codigoPropio: "EV9DGEJ", nuevoPadre: "1MWHLKH" }, // Nota: Duplicado, verifica en DB
+        
+        // Hijos de ANDREA CAROLINA ARCOS ROJAS (5FINGXQ)
+        { cedula: "SANDY PAOLA LEGUIA ROJAS", codigoPropio: "BYE73PZ", nuevoPadre: "5FINGXQ" },
+        
+        // Hijos de YARY CARDENAS (TXI0Y0J)
+        { cedula: "MAGEIDI LICETH CARDENAS REYES", codigoPropio: "YK88WUR", nuevoPadre: "TXI0Y0J" },
+        { cedula: "MARIBEL REYES RACEDO", codigoPropio: "AJM657D", nuevoPadre: "TXI0Y0J" }
+    ];
+    
+    let corregidos = 0;
+    let errores = 0;
+    
+    for(const correccion of correcciones) {
+        try {
+            // Buscar documento por código propio
+            const q = query(
+                collection(db, "personas"), 
+                where("codigoPropio", "==", correccion.codigoPropio)
+            );
+            const snapshot = await getDocs(q);
+            
+            if(snapshot.empty) {
+                console.warn(`⚠️ No encontrado: ${correccion.cedula} (${correccion.codigoPropio})`);
+                errores++;
+                continue;
+            }
+            
+            // Actualizar cada documento encontrado
+            for(const doc of snapshot.docs) {
+                const docRef = doc.ref;
+                await updateDoc(docRef, {
+                    invitadoPor: correccion.nuevoPadre
+                });
+                
+                console.log(`✅ Corregido: ${correccion.cedula} → Nuevo padre: ${correccion.nuevoPadre}`);
+                corregidos++;
+            }
+            
+        } catch(error) {
+            console.error(`❌ Error al corregir ${correccion.cedula}:`, error);
+            errores++;
+        }
+    }
+    
+    console.log(`\n📊 RESUMEN DE CORRECCIÓN:`);
+    console.log(`   ✅ Registros corregidos: ${corregidos}`);
+    console.log(`   ❌ Errores: ${errores}`);
+    console.log(`   📝 Total procesados: ${correcciones.length}`);
+    
+    showToast(`✅ Corrección completada: ${corregidos} registros actualizados`, "success");
+    
+    // Recargar la red para ver los cambios
+    await loadNetwork();
+}
+
+// Para ejecutar manualmente: Descomenta la siguiente línea SOLO UNA VEZ y recarga la página.
+// corregirJerarquiaFirestore();
+</script>
+</body>
+</html>
